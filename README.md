@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zgndia/glazefork/releases/latest"><img src="https://img.shields.io/github/v/release/zgndia/glazefork?label=Install%20Latest&amp;style=for-the-badge&amp;color=5c8dff&amp;logo=windows" alt="Install latest GlazeFork release"></a>
+  <a href="https://github.com/zgndia/glazefork/releases/latest"><img src="https://img.shields.io/badge/Install_Latest-GitHub_Releases-5c8dff?style=for-the-badge" alt="Install latest GlazeFork release"></a>
   <a href="#scoop"><img src="https://img.shields.io/badge/Scoop-glazefork%2Fglazefork-0d244f?style=for-the-badge" alt="Install via Scoop"></a>
 </p>
 
