@@ -459,4 +459,95 @@ mod tests {
     assert!(state.pending_workspace_slide.is_none());
     assert!(!state.pending_sync.is_leaving_fullscreen());
   }
+
+  #[test]
+  fn next_empty_skips_special_workspace_and_creates_dynamic_workspace() {
+    let (mut state, mut config) = test_state_and_config();
+    config.value.general.dynamic_workspaces = true;
+
+    let ws1_win = TilingWindow::mock().call();
+    ws1_win.set_display_state(DisplayState::Shown);
+    let ws1 = Workspace::mock()
+      .name("1".to_string())
+      .tiling_containers(vec![ws1_win.clone().into()])
+      .call();
+
+    let ws2_win = TilingWindow::mock().call();
+    ws2_win.set_display_state(DisplayState::Hidden);
+    let ws2 = Workspace::mock()
+      .name("2".to_string())
+      .tiling_containers(vec![ws2_win.into()])
+      .call();
+
+    let special_ws = Workspace::new_with_special(
+      config.special_workspace_config(),
+      wm_common::GapsConfig::default(),
+      wm_common::TilingDirection::Horizontal,
+      true,
+    );
+
+    let monitor = Monitor::mock()
+      .workspaces(vec![ws1, ws2.clone(), special_ws])
+      .call();
+    attach_container(
+      &monitor.into(),
+      &state.root_container.clone().into(),
+      None,
+    )
+    .expect("attach monitor");
+    set_focused_descendant(&ws2.into(), None);
+    set_focused_descendant(&ws1_win.into(), None);
+
+    focus_workspace(WorkspaceTarget::NextEmpty, &mut state, &config)
+      .expect("focus next empty workspace");
+
+    assert_eq!(
+      state
+        .focused_container()
+        .and_then(|c| c.workspace())
+        .map(|ws| ws.config().name),
+      Some("3".to_string())
+    );
+    assert!(state.workspace_by_name("3").is_some());
+  }
+
+  #[test]
+  fn switching_away_from_empty_dynamic_workspace_prunes_it() {
+    let (mut state, mut config) = test_state_and_config();
+    config.value.general.dynamic_workspaces = true;
+
+    let ws1_win = TilingWindow::mock().call();
+    ws1_win.set_display_state(DisplayState::Hidden);
+    let ws1 = Workspace::mock()
+      .name("1".to_string())
+      .tiling_containers(vec![ws1_win.into()])
+      .call();
+
+    let ws3_dynamic = Workspace::new(
+      config.dynamic_workspace_config("3"),
+      wm_common::GapsConfig::default(),
+      wm_common::TilingDirection::Horizontal,
+    );
+
+    let monitor = Monitor::mock()
+      .workspaces(vec![ws1.clone(), ws3_dynamic.clone()])
+      .call();
+    attach_container(
+      &monitor.into(),
+      &state.root_container.clone().into(),
+      None,
+    )
+    .expect("attach monitor");
+    set_focused_descendant(&ws1.into(), None);
+    set_focused_descendant(&ws3_dynamic.into(), None);
+
+    focus_workspace(
+      WorkspaceTarget::Name("1".to_string()),
+      &mut state,
+      &config,
+    )
+    .expect("focus workspace 1");
+
+    assert!(state.workspace_by_name("3").is_none());
+  }
 }

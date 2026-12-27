@@ -457,4 +457,60 @@ window_layouts:
 
     assert!(err.to_string().contains("animations.refresh_rate"));
   }
+
+  #[test]
+  fn load_merges_three_files_including_empty_yaml() {
+    let dir = std::env::temp_dir()
+      .join(format!("glazefork-cfg-test-{}", uuid::Uuid::new_v4()));
+    fs::create_dir_all(&dir).expect("create temp dir");
+
+    let main_path = dir.join("config.yaml");
+    fs::write(
+      &main_path,
+      "include: ['a.yaml', 'empty.yaml']\ngeneral:\n  focus_follows_cursor: true\n",
+    )
+    .expect("write main");
+    fs::write(
+      dir.join("a.yaml"),
+      "general:\n  toggle_workspace_on_refocus: true\n",
+    )
+    .expect("write a");
+    fs::write(dir.join("empty.yaml"), "").expect("write empty");
+
+    let loaded = load(&main_path);
+    let _ = fs::remove_dir_all(&dir);
+    let loaded = loaded.expect("load merged config");
+
+    assert!(loaded.value.general.focus_follows_cursor);
+    assert!(loaded.value.general.toggle_workspace_on_refocus);
+    assert_eq!(loaded.unknown_keys, Vec::<String>::new());
+  }
+
+  #[test]
+  fn include_paths_rejects_non_sequence_and_non_string_entries() {
+    let main_path = Path::new("cfg/config.yaml");
+    let non_seq: Mapping =
+      serde_yaml::from_str("include: 'a.yaml'").unwrap();
+    assert!(include_paths(&non_seq, main_path).is_err());
+
+    let non_str: Mapping = serde_yaml::from_str("include: [123]").unwrap();
+    assert!(include_paths(&non_str, main_path).is_err());
+  }
+
+  #[test]
+  fn rejects_empty_and_conflicting_special_workspace_name() {
+    let empty_err = combine(&[file(
+      "config.yaml",
+      "special_workspace:\n  name: '   '\n",
+    )])
+    .expect_err("empty special workspace name should fail");
+    assert!(empty_err.to_string().contains("cannot be empty"));
+
+    let conflict_err = combine(&[file(
+      "config.yaml",
+      "workspaces:\n  - name: 'scratch'\nspecial_workspace:\n  name: 'scratch'\n",
+    )])
+    .expect_err("conflicting special workspace name should fail");
+    assert!(conflict_err.to_string().contains("conflicts"));
+  }
 }
