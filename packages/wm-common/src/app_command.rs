@@ -466,3 +466,131 @@ pub struct InvokeUpdateWorkspaceConfig {
   #[clap(long)]
   pub keep_alive: Option<bool>,
 }
+
+#[cfg(test)]
+mod tests {
+  use clap::error::ErrorKind::{
+    ArgumentConflict, InvalidValue, MissingRequiredArgument,
+  };
+
+  use super::*;
+
+  /// Parses an invocation with the same prefix the CLI expects.
+  fn command(args: &str) -> InvokeCommand {
+    let args = ["glazefork", "command"]
+      .into_iter()
+      .chain(args.split_whitespace());
+    let AppCommand::Command { command, .. } =
+      AppCommand::try_parse_from(args).expect("valid command")
+    else {
+      panic!("expected an invocation");
+    };
+    command
+  }
+
+  /// Each target flag selects only the requested focus mode.
+  #[test]
+  fn focus_targets() {
+    for (args, expected) in [
+      ("focus --urgent-window", (true, false, false)),
+      ("focus --special-workspace", (false, true, false)),
+      ("focus --next-empty-workspace", (false, false, true)),
+    ] {
+      let InvokeCommand::Focus(focus) = command(args) else {
+        panic!("expected focus for {args}");
+      };
+      assert_eq!(
+        (
+          focus.urgent_window,
+          focus.special_workspace,
+          focus.next_empty_workspace
+        ),
+        expected,
+        "{args}"
+      );
+    }
+  }
+
+  /// Urgency is set by default and can be explicitly cleared.
+  #[test]
+  fn set_urgency() {
+    assert_eq!(
+      command("set-urgency"),
+      InvokeCommand::SetUrgency { urgent: true }
+    );
+    assert_eq!(
+      command("set-urgency --urgent false"),
+      InvokeCommand::SetUrgency { urgent: false }
+    );
+  }
+
+  /// The first applicable layout depends on the argument order.
+  #[test]
+  fn set_tiling_layout_preserves_order() {
+    assert_eq!(
+      command("set-tiling-layout accordion horizontal vertical"),
+      InvokeCommand::SetTilingLayout {
+        layouts: vec![
+          TilingLayoutArg::Accordion,
+          TilingLayoutArg::Horizontal,
+          TilingLayoutArg::Vertical,
+        ],
+      }
+    );
+  }
+
+  /// Invalid, missing and conflicting arguments fail during parsing.
+  #[test]
+  fn rejects_invalid_arguments() {
+    for (args, kind) in [
+      ("command focus", MissingRequiredArgument),
+      (
+        "command focus --urgent-window --special-workspace",
+        ArgumentConflict,
+      ),
+      ("command set-tiling-layout", MissingRequiredArgument),
+      ("command set-tiling-layout unknown", InvalidValue),
+      ("start --quiet --verbose", ArgumentConflict),
+    ] {
+      let error = AppCommand::try_parse_from(
+        iter::once("glazefork").chain(args.split_whitespace()),
+      )
+      .expect_err(args);
+      assert_eq!(error.kind(), kind, "{args}");
+    }
+  }
+
+  /// Check implicit startup as well as explicit config and log flags.
+  #[test]
+  fn start_defaults_and_overrides() {
+    let defaults =
+      AppCommand::parse_with_default(&vec!["glazefork".into()]);
+    let verbose = AppCommand::try_parse_from([
+      "glazefork",
+      "start",
+      "-c",
+      "my config.yaml",
+      "-v",
+    ])
+    .expect("custom config with verbose logging");
+    let quiet =
+      AppCommand::try_parse_from(["glazefork", "start", "--quiet"])
+        .expect("quiet startup");
+
+    for (cmd, path, level) in [
+      (defaults, None, Level::INFO),
+      (verbose, Some("my config.yaml"), Level::DEBUG),
+      (quiet, None, Level::ERROR),
+    ] {
+      let AppCommand::Start {
+        config_path,
+        verbosity,
+      } = cmd
+      else {
+        panic!("expected start");
+      };
+      assert_eq!(config_path, path.map(PathBuf::from));
+      assert_eq!(verbosity.level(), level);
+    }
+  }
+}
