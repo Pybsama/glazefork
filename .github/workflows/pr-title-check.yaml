@@ -4,13 +4,28 @@ on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
 
-permissions:
-  pull-requests: read
+permissions: {}
+
+concurrency:
+  group: pr-title-check-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   pr-title-check:
+    timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
-      - uses: glzr-io/actions/semantic-prs@10ebe8fb1e5e424a13855b7e3fd6a49c48e06314 # main
-        with:
-          gh-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Validate conventional PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([A-Za-z0-9][A-Za-z0-9,._/-]*\))?!?: [^[:space:]].*$'
+          if [[ ! "$PR_TITLE" =~ $pattern || "$PR_TITLE" == *. || "$PR_TITLE" == *[[:space:]] ]]; then
+            echo "::error::PR title '$PR_TITLE' must follow Conventional Commits: <type>[(<scope>)]: <summary> (no trailing period)."
+            echo "Valid types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test"
+            echo "Examples:"
+            echo "  feat: add option to disable window transition animations"
+            echo "  test(wm-common): cover CLI focus, urgency, layout and startup arguments"
+            echo "  fix(wm,wm-platform): ignore elevated windows when unelevated"
+            exit 1
+          fi
