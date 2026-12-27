@@ -82,3 +82,6 @@ impl IpcClient {
     None
   }
 }
+
+#[cfg(test)]
+mod tests;
