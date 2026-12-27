@@ -44,7 +44,7 @@ Rebranded and maintained by `zgndia` relative to upstream `glzr-io/glazewm` `mai
 - **Move-only grab-and-move (`general.grab_and_move`):** `WH_MOUSE_LL` hook (`lwin`, `win`, or `alt`) leaving right/middle clicks and scroll untouched, immediate re-grab after release, `Escape` cancel, and modifier key-up masking so dragging does not open Start or Alt menus.
 - **Split YAML configs (`include:`), unknown-key warnings & log privacy:** top-level `include:` YAML merging with duplicate-key errors naming both files, unknown-key warnings via `serde_ignored`, `WindowDto` title redaction in `Debug` output, and installer wiring to [ZeFork](https://github.com/zgndia/zefork).
 - **Crash-safe cloak journal & Windows stability fixes:** journals WM-cloaked `{ hwnd, pid }` entries in `cloaked_windows.json` and recovers surviving matches on startup; fixes Windows `EventLoop::drop` stale `WM_QUIT` posting, disables process ghosting, tracks pending focus requests, hardens borderless fullscreen taskbar handling, and skips redundant DWM/border writes.
-- **CI, security & release automation:** adds Windows `cargo test` (`208` workspace tests) and strict clippy checks, weekly Dependabot updates, `cargo-audit` security scanning, upstream drift tracking, pinned action SHAs, `SHA256SUMS.txt`, and build provenance attestations.
+- **CI, security & release automation:** adds Windows `cargo test` (`235` unique workspace tests) and strict clippy checks, weekly Dependabot updates, `cargo-audit` security scanning, upstream drift tracking, pinned action SHAs, `SHA256SUMS.txt`, and build provenance attestations.
 
 ### Incorporated from upstream PR #1480 (`@turutupa`)
 

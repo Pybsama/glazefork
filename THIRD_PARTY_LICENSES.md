@@ -1,6 +1,6 @@
 # Third-Party Licenses & Attribution
 
-`zgndia/glazewm` as a whole is licensed under the GNU General Public License v3.0. See [`LICENSE.md`](LICENSE.md) for the full, unmodified license text.
+`zgndia/glazefork` as a whole is licensed under the GNU General Public License v3.0. See [`LICENSE.md`](LICENSE.md) for the full, unmodified license text.
 
 This file documents the upstream project, incorporated community work, and adapted third-party code included in this fork.
 
@@ -15,7 +15,7 @@ This file documents the upstream project, incorporated community work, and adapt
 
 - **Pull request:** [glzr-io/glazewm#1480](https://github.com/glzr-io/glazewm/pull/1480)
 - **Author:** Alberto Delgado ([`@turutupa`](https://github.com/turutupa))
-- **Commits:** [`f89ad991`](https://github.com/zgndia/glazewm/commit/f89ad991) through [`4ebcd740`](https://github.com/zgndia/glazewm/commit/4ebcd740) (December 2026)
+- **Commits:** [`f89ad991`](https://github.com/zgndia/glazefork/commit/f89ad991) through [`4ebcd740`](https://github.com/zgndia/glazefork/commit/4ebcd740) (December 2026)
 - **Scope:** accordion tiling layout, initial opt-in animation framework, WM-exit and watcher uncloaking, `mio` socket inheritance fix, `GLAZEWM_IPC_PORT` override, opt-in Zebar installer default, DPI adjustment mark clearing, accordion focus-order restacking, and `child_focus_order` fix
 - **License:** GNU General Public License v3.0 ([`LICENSE.md`](LICENSE.md))
 
@@ -30,7 +30,7 @@ This file documents the upstream project, incorporated community work, and adapt
   - `packages/wm-platform/src/platform_impl/windows/borders/effects.rs`
   - `packages/wm-platform/src/platform_impl/windows/borders/window_border.rs`
   - `packages/wm-platform/src/models/borders_config.rs`
-- **Licensing note:** The MIT License is compatible with GNU GPL v3.0. The original MIT copyright and permission notice below are preserved for the adapted border code, while the combined work (`zgndia/glazewm`) is distributed under the GNU General Public License v3.0 ([`LICENSE.md`](LICENSE.md)).
+- **Licensing note:** The MIT License is compatible with GNU GPL v3.0. The original MIT copyright and permission notice below are preserved for the adapted border code, while the combined work (`zgndia/glazefork`) is distributed under the GNU General Public License v3.0 ([`LICENSE.md`](LICENSE.md)).
 
 ```text
 MIT License

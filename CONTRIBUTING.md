@@ -83,12 +83,12 @@ GlazeWM is organized into several Rust crates:
 
 ### Commands & events
 
-GlazeWM uses a command-event architecture. The state of the WM (stored in [`WmState`](https://github.com/zgndia/glazewm/blob/main/packages/wm/src/wm_state.rs)) is modified via [commands](https://github.com/zgndia/glazewm/tree/main/packages/wm/src/commands) and [events](https://github.com/zgndia/glazewm/tree/main/packages/wm/src/events).
+GlazeWM uses a command-event architecture. The state of the WM (stored in [`WmState`](https://github.com/zgndia/glazefork/blob/main/packages/wm/src/wm_state.rs)) is modified via [commands](https://github.com/zgndia/glazefork/tree/main/packages/wm/src/commands) and [events](https://github.com/zgndia/glazefork/tree/main/packages/wm/src/events).
 
 - Commands run from keybindings, IPC calls, the CLI (which calls IPC internally), or other commands. Most commands are internal and may not have a public-facing API.
 - Events arise from the Windows platform (e.g. a window being created, destroyed, focused, or flashing). Each event has a handler that modifies WM state.
 
-Commands and events are processed in a loop in [`start_wm`](https://github.com/zgndia/glazewm/blob/main/packages/wm/src/main.rs).
+Commands and events are processed in a loop in [`start_wm`](https://github.com/zgndia/glazefork/blob/main/packages/wm/src/main.rs).
 
 ## Container tree
 

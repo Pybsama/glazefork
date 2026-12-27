@@ -1,69 +1,59 @@
+> **说明：** 本仓库是 **GlazeFork**（[`zgndia/glazefork`](https://github.com/zgndia/glazefork)），即 [`glzr-io/glazewm`](https://github.com/glzr-io/glazewm) 的社区分支，配套 [ZeFork](https://github.com/zgndia/zefork)。以下配置文档翻译自上游 `glzr-io/glazewm`，可能尚未包含本分支的所有新增功能（如原生边框、动画、手风琴/dwindle 布局、动态/特殊工作区、窗口紧急状态等）。完整且最新的说明请参阅英文主文档 [`README.md`](README.md)。
+
 <div align="center">
 
-> V3 终于发布了 - 查看更新日志 [这里](https://github.com/glzr-io/GlazeWM/releases) 🔥
-
   <br>
-  <img src="./resources/assets/logo.svg" width="230" alt="GlazeWM logo" />
+  <img src="./resources/assets/icon.png" width="96" height="96" alt="GlazeFork logo" />
   <br>
 
-# GlazeWM
+# GlazeFork
 
-**一个受 i3wm 启发的 Windows 平铺窗口管理器。**
+**受 i3wm 启发的 Windows 平铺窗口管理器（GlazeWM 分支）。**
 
-[![Discord invite][discord-badge]][discord-link]
-[![Downloads][downloads-badge]][downloads-link]
-[![Good first issues][issues-badge]][issues-link]
-
-GlazeWM 让您可以通过键盘驱动的命令轻松组织窗口并即时调整其布局。
+GlazeFork 让您可以通过键盘驱动的命令轻松组织窗口并即时调整其布局。
 
 [安装](#安装) •
 [默认快捷键](#默认快捷键) •
 [配置文档](#配置文档) •
-[常见问题](#常见问题) •
-[贡献 ↗](https://github.com/glzr-io/glazewm/blob/main/CONTRIBUTING.md)
+[贡献 ↗](CONTRIBUTING.md)
 
-![Demo video][demo-video]
+![Demo video](resources/assets/demo.webp)
 
 </div>
 
 ### 🌟 主要特性
 
-- 简单的 YAML 配置
-- 多显示器支持
+- 简单的 YAML 配置（支持顶层 `include:` 拆分配置）
+- 多显示器支持与动态/特殊（scratchpad）工作区
+- 原生 Direct2D/DirectComposition 边框与 vblank 同步动画
 - 针对特定窗口的可自定义规则
-- 简单的一键安装
-- 与 [Zebar](https://github.com/glzr-io/zebar) 状态栏集成
+- 与 [ZeFork](https://github.com/zgndia/zefork) 状态栏集成
 
 ## 安装
 
-**GlazeWM 的最新版本可通过 [releases](https://github.com/glzr-io/GlazeWM/releases) 下载。** 在安装过程中可以通过复选框选择性安装 Zebar。
+**GlazeFork 的最新版本可通过 [GitHub Releases](https://github.com/zgndia/glazefork/releases/latest) 下载**（目前为未签名 Windows 构建，提供通用安装程序、独立 MSI 和便携 ZIP）。在安装过程中可以通过复选框选择性安装 ZeFork。
 
-GlazeWM 也可以通过多个包管理器获得：
-
-**Winget**
+也可以使用 Scoop 安装：
 
 ```sh
-winget install GlazeWM
+scoop bucket add glazefork https://github.com/zgndia/scoop-glazefork
+scoop install glazefork/glazefork
 ```
 
-**Chocolatey**
+升级前请先退出正在运行的实例：
 
 ```sh
-choco install glazewm
+glazefork command wm-exit
+scoop update glazefork/glazefork
 ```
 
-**Scoop**
-
-```sh
-scoop bucket add extras
-scoop install extras/glazewm
-```
+> **提示：** 上游 `winget install GlazeWM`、`choco install glazewm` 和 `scoop install extras/glazewm` 安装的是上游 `glzr-io/glazewm`，**不是** GlazeFork。
 
 ## 贡献
 
 帮助修复困扰您的问题，或添加您一直想要的功能！我们非常欢迎贡献。
 
-本地开发和指南可在 [贡献指南](https://github.com/glzr-io/glazewm/blob/main/CONTRIBUTING.md) 中找到。
+本地开发和指南可在 [贡献指南](CONTRIBUTING.md) 中找到。
 
 ## 默认快捷键
 
