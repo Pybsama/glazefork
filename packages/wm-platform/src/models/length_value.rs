@@ -1,4 +1,4 @@
-use std::str::FromStr;
+use std::{str::FromStr, sync::LazyLock};
 
 use regex::Regex;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -50,8 +50,8 @@ impl LengthValue {
 impl FromStr for LengthValue {
   type Err = crate::ParseError;
 
-  /// Parses a string containing a number followed by a unit (`px`, `%`).
-  /// Allows for negative numbers.
+  /// Parses a signed integer with an optional `px` or `%` suffix.
+  /// Bare integers are pixels. Surrounding whitespace is ignored.
   ///
   /// Example:
   /// ```
@@ -65,12 +65,13 @@ impl FromStr for LengthValue {
   /// assert_eq!(parsed.unwrap(), check);
   /// ```
   fn from_str(unparsed: &str) -> Result<Self, crate::ParseError> {
-    let units_regex =
-      Regex::new(r"([+-]?\d+)(%|px)?").expect("Invalid regex.");
+    static LENGTH: LazyLock<Regex> = LazyLock::new(|| {
+      Regex::new(r"\A([+-]?[0-9]+)(%|px)?\z").expect("Invalid regex.")
+    });
 
-    let captures = units_regex
-      .captures(unparsed)
-      .ok_or(crate::ParseError::Length(unparsed.to_string()))?;
+    let captures = LENGTH
+      .captures(unparsed.trim())
+      .ok_or_else(|| crate::ParseError::Length(unparsed.to_string()))?;
 
     let unit = match captures.get(2).map_or("", |m| m.as_str()) {
       "px" | "" => LengthUnit::Pixel,
@@ -89,7 +90,7 @@ impl FromStr for LengthValue {
           amount
         }
       })
-      .ok_or(crate::ParseError::Length(unparsed.to_string()))?;
+      .ok_or_else(|| crate::ParseError::Length(unparsed.to_string()))?;
 
     Ok(LengthValue { amount, unit })
   }
@@ -142,6 +143,11 @@ mod tests {
     assert_eq!(LengthValue::from_str("50%").unwrap(), percentage(0.5));
     assert_eq!(LengthValue::from_str("-25%").unwrap(), percentage(-0.25));
     assert_eq!(LengthValue::from_str("20").unwrap(), pixel(20.0));
+    assert_eq!(
+      LengthValue::from_str("  +2%  ").unwrap(),
+      percentage(0.02)
+    );
+    assert_eq!(LengthValue::from_str(" -12px ").unwrap(), pixel(-12.0));
   }
 
   #[test]
@@ -151,6 +157,22 @@ mod tests {
         matches!(
           LengthValue::from_str(input),
           Err(crate::ParseError::Length(_))
+        ),
+        "{input}"
+      );
+    }
+  }
+
+  #[test]
+  fn rejects_invalid_lengths() {
+    for input in [
+      "100em", "12.5px", "foo10bar", "50%extra", "1 px", "--1", "1e2",
+      "20px%", " 12em ",
+    ] {
+      assert!(
+        matches!(
+          LengthValue::from_str(input),
+          Err(crate::ParseError::Length(value)) if value == input
         ),
         "{input}"
       );
