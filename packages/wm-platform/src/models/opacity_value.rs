@@ -6,6 +6,18 @@ use serde::{Deserialize, Deserializer, Serialize};
 pub struct OpacityValue(pub f32);
 
 impl OpacityValue {
+  fn checked(value: f64, scale: f32) -> Option<Self> {
+    // Check before narrowing so values just above the limit cannot
+    // round down into range. The range also rejects NaN and infinities.
+    if !(0.0..=f64::from(scale)).contains(&value) {
+      return None;
+    }
+
+    #[allow(clippy::cast_possible_truncation)]
+    let value = value as f32;
+    Some(Self(value / scale))
+  }
+
   #[must_use]
   pub fn to_alpha(&self) -> u8 {
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -28,8 +40,7 @@ impl Default for OpacityValue {
 impl FromStr for OpacityValue {
   type Err = crate::ParseError;
 
-  /// Parses a string for an opacity value. The string must be a percentage
-  /// or a decimal number.
+  /// Parses a decimal from 0 to 1 or a percentage from 0% to 100%.
   ///
   /// Example:
   /// ```
@@ -40,21 +51,17 @@ impl FromStr for OpacityValue {
   /// assert_eq!(parsed.unwrap(), check);
   /// ```
   fn from_str(unparsed: &str) -> Result<Self, crate::ParseError> {
-    let unparsed = unparsed.trim();
+    let trimmed = unparsed.trim();
+    let (number, scale) = match trimmed.strip_suffix('%') {
+      Some(percent) => (percent, 100.0),
+      None => (trimmed, 1.0),
+    };
 
-    if unparsed.ends_with('%') {
-      let percentage = unparsed
-        .trim_end_matches('%')
-        .parse::<f32>()
-        .map_err(|_| crate::ParseError::Opacity(unparsed.to_string()))?;
-
-      Ok(Self(percentage / 100.0))
-    } else {
-      unparsed
-        .parse::<f32>()
-        .map(Self)
-        .map_err(|_| crate::ParseError::Opacity(unparsed.to_string()))
-    }
+    number
+      .parse::<f64>()
+      .ok()
+      .and_then(|value| Self::checked(value, scale))
+      .ok_or_else(|| crate::ParseError::Opacity(unparsed.to_string()))
   }
 }
 
@@ -67,12 +74,16 @@ impl<'de> Deserialize<'de> for OpacityValue {
     #[derive(Deserialize)]
     #[serde(untagged, rename_all = "camelCase")]
     enum OpacityValueDe {
-      Number(f32),
+      Number(f64),
       String(String),
     }
 
     match OpacityValueDe::deserialize(deserializer)? {
-      OpacityValueDe::Number(num) => Ok(Self(num)),
+      OpacityValueDe::Number(num) => {
+        Self::checked(num, 1.0).ok_or_else(|| {
+          serde::de::Error::custom("opacity must be between 0 and 1")
+        })
+      }
       OpacityValueDe::String(str) => {
         Self::from_str(&str).map_err(serde::de::Error::custom)
       }
@@ -98,15 +109,64 @@ mod tests {
   }
 
   #[test]
-  fn rejects_non_numeric_input() {
-    for input in ["", "abc"] {
+  fn accepts_decimal_and_percentage_boundaries() {
+    for (input, value) in
+      [("0", 0.0), ("1", 1.0), ("0%", 0.0), ("100%", 1.0)]
+    {
+      assert_eq!(
+        input.parse::<OpacityValue>().unwrap(),
+        OpacityValue(value)
+      );
+    }
+  }
+
+  #[test]
+  fn rejects_invalid_opacity_without_losing_the_input() {
+    for input in [
+      "",
+      "abc",
+      "75%%%",
+      "NaN",
+      "inf",
+      "-inf",
+      "NaN%",
+      "-10%",
+      "150%",
+      "-0.1",
+      "1.5",
+      "1.00000001",
+      "  100.000001%  ",
+    ] {
       assert!(
         matches!(
-          OpacityValue::from_str(input),
-          Err(crate::ParseError::Opacity(_))
+          input.parse::<OpacityValue>(),
+          Err(crate::ParseError::Opacity(original)) if original == input
         ),
         "{input}"
       );
+      let json = serde_json::to_string(input).unwrap();
+      assert!(
+        serde_json::from_str::<OpacityValue>(&json).is_err(),
+        "{input}"
+      );
+    }
+  }
+
+  #[test]
+  fn rejects_out_of_range_and_non_finite_numbers() {
+    use serde::de::value::{Error, F64Deserializer};
+
+    for value in [
+      -0.1,
+      -1e-50,
+      1.5,
+      1.00000001,
+      f64::NAN,
+      f64::INFINITY,
+      f64::NEG_INFINITY,
+    ] {
+      let number = F64Deserializer::<Error>::new(value);
+      assert!(OpacityValue::deserialize(number).is_err(), "{value}");
     }
   }
 
