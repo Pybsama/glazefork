@@ -1,4 +1,4 @@
-use std::{iter, net::SocketAddr};
+use std::net::SocketAddr;
 
 use anyhow::{bail, Context};
 use clap::Parser;
@@ -152,22 +152,16 @@ impl IpcServer {
     wm: &mut WindowManager,
     config: &mut UserConfig,
   ) -> anyhow::Result<()> {
-    let app_command = AppCommand::try_parse_from(
-      iter::once("").chain(message.split_whitespace()),
-    );
-
     let response_data =
-      app_command
-        .map_err(anyhow::Error::msg)
-        .and_then(|app_command| {
-          self.handle_app_command(
-            app_command,
-            response_tx,
-            disconnection_tx,
-            wm,
-            config,
-          )
-        });
+      parse_ipc_command(&message).and_then(|app_command| {
+        self.handle_app_command(
+          app_command,
+          response_tx,
+          disconnection_tx,
+          wm,
+          config,
+        )
+      });
 
     // Respond to the client with the result of the command.
     response_tx
@@ -423,5 +417,131 @@ impl IpcServer {
 impl Drop for IpcServer {
   fn drop(&mut self) {
     self.stop();
+  }
+}
+
+/// Parse an IPC command without treating backslashes in Windows paths
+/// as escapes, except immediately before a quote.
+fn parse_ipc_command(message: &str) -> anyhow::Result<AppCommand> {
+  // Clap consumes the first argument as the program name.
+  let mut args = vec![String::new()];
+  let mut current = None;
+  let mut quote = None;
+
+  for ch in message.chars() {
+    if quote.is_none() && ch.is_whitespace() {
+      if let Some(arg) = current.take() {
+        args.push(arg);
+      }
+      continue;
+    }
+
+    // Even an empty quoted argument must reach the command parser.
+    let arg = current.get_or_insert_with(String::new);
+    let is_delimiter = match quote {
+      Some(q) => ch == q,
+      // Keep apostrophes in unquoted names such as O'Brien.
+      None => {
+        ch == '"' || (ch == '\'' && !arg.ends_with(char::is_alphanumeric))
+      }
+    };
+    if is_delimiter {
+      // Each pair gives one literal backslash. An odd one left over
+      // escapes the quote instead of opening or closing the string.
+      let slashes = arg.bytes().rev().take_while(|&b| b == b'\\').count();
+      arg.truncate(arg.len() - slashes.div_ceil(2));
+      if !slashes.is_multiple_of(2) {
+        arg.push(ch);
+      } else if quote.is_some() {
+        quote = None;
+      } else {
+        quote = Some(ch);
+      }
+    } else {
+      arg.push(ch);
+    }
+  }
+
+  if let Some(delimiter) = quote {
+    let kind = if delimiter == '"' { "double" } else { "single" };
+    bail!("Unterminated {kind} quote in IPC command");
+  }
+  if let Some(arg) = current {
+    args.push(arg);
+  }
+
+  AppCommand::try_parse_from(args).map_err(anyhow::Error::msg)
+}
+
+#[cfg(test)]
+mod tests {
+  use wm_common::{AppCommand, InvokeCommand};
+
+  use super::parse_ipc_command;
+
+  #[test]
+  fn parses_unquoted_ipc_messages() {
+    for message in [
+      "query windows",
+      "sub -e focus_changed window_managed",
+      "unsub --id 12345678-1234-1234-1234-123456789abc",
+      "  command\tfocus  --workspace  main ",
+    ] {
+      parse_ipc_command(message).unwrap();
+    }
+  }
+
+  #[test]
+  fn preserves_quoted_workspace_names() {
+    for (message, expected) in [
+      (r#"command focus --workspace "My Work""#, "My Work"),
+      ("command focus --workspace 'My Work'", "My Work"),
+      ("command focus --workspace O'Brien", "O'Brien"),
+      (r#"command focus --workspace "O'Brien""#, "O'Brien"),
+      (r#"command focus --workspace="A \"B\"""#, "A \"B\""),
+    ] {
+      let AppCommand::Command {
+        command: InvokeCommand::Focus(focus),
+        ..
+      } = parse_ipc_command(message).unwrap()
+      else {
+        panic!("expected focus for {message}");
+      };
+      assert_eq!(focus.workspace.as_deref(), Some(expected));
+    }
+  }
+
+  #[test]
+  fn preserves_windows_paths_and_empty_arguments() {
+    let AppCommand::Command {
+      command: InvokeCommand::ShellExec { command, .. },
+      ..
+    } = parse_ipc_command(
+      r#"command shell-exec "C:\Program Files\App\app.exe" '\\host\My Share' "" "D:\My Folder\\""#,
+    )
+    .unwrap()
+    else {
+      panic!("expected shell-exec");
+    };
+    assert_eq!(
+      command,
+      [
+        r"C:\Program Files\App\app.exe",
+        r"\\host\My Share",
+        "",
+        "D:\\My Folder\\",
+      ]
+    );
+  }
+
+  #[test]
+  fn reports_unterminated_quotes() {
+    for message in [
+      "command focus --workspace 'My Work",
+      "command shell-exec \"My App",
+    ] {
+      let error = parse_ipc_command(message).unwrap_err();
+      assert!(error.to_string().contains("Unterminated"), "{error}");
+    }
   }
 }
